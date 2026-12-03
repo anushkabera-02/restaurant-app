@@ -1,16 +1,27 @@
 const mongoose = require("mongoose");
 
 /**
- * Connect to MongoDB using MONGODB_URI (preferred) or MONGO_URI,
- * falling back to local Docker/standalone MongoDB database `restaurant`.
+ * Connect to MongoDB Atlas (or local MongoDB in development) using MONGODB_URI.
+ * Always targets the `restaurant` database unless overridden by MONGODB_DB.
  */
 async function connectDB() {
-  const uri =
-    process.env.MONGODB_URI ||
-    process.env.MONGO_URI ||
-    "mongodb://localhost:27017/restaurant";
+  const uri = process.env.MONGODB_URI || process.env.MONGO_URI;
 
-  const conn = await mongoose.connect(uri);
+  if (!uri) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("MONGODB_URI environment variable is required in production.");
+    }
+    const fallbackUri = "mongodb://localhost:27017/restaurant";
+    const conn = await mongoose.connect(fallbackUri, {
+      dbName: process.env.MONGODB_DB || "restaurant",
+    });
+    console.log(`MongoDB connected (local fallback): ${conn.connection.host}/${conn.connection.name}`);
+    return conn;
+  }
+
+  const conn = await mongoose.connect(uri, {
+    dbName: process.env.MONGODB_DB || "restaurant",
+  });
   console.log(`MongoDB connected: ${conn.connection.host}/${conn.connection.name}`);
   return conn;
 }
