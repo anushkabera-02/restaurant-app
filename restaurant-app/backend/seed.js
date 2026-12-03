@@ -1,6 +1,9 @@
-// Menu items stored in restaurantDB.menu (prices in Indian rupees; edit freely).
+const Menu = require("./models/MenuItem");
+const User = require("./models/User");
+
+// Menu items stored in restaurant.menu (prices in Indian rupees; edit freely).
 // image: link to a photo (optional). If it is missing or fails, the app shows a drawn picture.
-module.exports = [
+const menuItems = [
   { name: "Garlic Bread", description: "Toasted loaf with garlic butter and herbs", price: 150, category: "Starters", veg: true, image: "https://www.mygingergarlickitchen.com/wp-content/uploads/2021/08/garlic-bread-2.jpg" },
   { name: "Chicken Wings", description: "Tandoori-spiced wings, grilled until charred and juicy", price: 280, category: "Starters", veg: false, image: "https://thechutneylife.com/wp-content/uploads/2018/01/Tandoori-Wings-17-scaled.jpg" },
   { name: "Spring Rolls", description: "Crisp rolls filled with vegetables, served with chilli sauce", price: 180, category: "Starters", veg: true, image: "https://www.cubesnjuliennes.com/wp-content/uploads/2021/01/Spring-Roll-Recipe.jpg" },
@@ -26,3 +29,42 @@ module.exports = [
   { name: "Coffee & Tea", description: "Hot filter coffee, masala chai or green tea", price: 80, category: "Drinks", veg: true },
   { name: "Bottled Water", description: "Packaged drinking water, 500 ml", price: 30, category: "Drinks", veg: true },
 ];
+
+/**
+ * Safely seeds initial menu items (only if the menu collection is empty)
+ * and ensures a default admin account exists so Admin Dashboard can be tested immediately.
+ */
+async function seedDatabase({ forceMenuReset = false } = {}) {
+  const existingCount = await Menu.countDocuments();
+  if (forceMenuReset || existingCount === 0) {
+    if (forceMenuReset) {
+      await Menu.deleteMany({ name: { $nin: menuItems.map((x) => x.name) } });
+    }
+    await Promise.all(
+      menuItems.map((item) =>
+        Menu.updateOne({ name: item.name }, { $set: item }, { upsert: true })
+      )
+    );
+    console.log(`Seeded ${menuItems.length} menu items.`);
+  }
+
+  const adminEmail = (process.env.ADMIN_EMAIL || "admin@whatsfarefair.com").toLowerCase().trim();
+  const adminPassword = process.env.ADMIN_PASSWORD || "Admin@123";
+  const adminName = process.env.ADMIN_NAME || "Restaurant Admin";
+
+  const existingAdmin = await User.findOne({ email: adminEmail });
+  if (!existingAdmin) {
+    await User.create({
+      name: adminName,
+      email: adminEmail,
+      password: adminPassword,
+      mobile: "9999999999",
+      address: "What's Fare Fair Kitchen",
+      role: "admin",
+    });
+    console.log(`Seeded default admin account: ${adminEmail}`);
+  }
+}
+
+module.exports = menuItems;
+module.exports.seedDatabase = seedDatabase;

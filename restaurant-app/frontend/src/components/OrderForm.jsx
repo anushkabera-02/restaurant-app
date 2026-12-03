@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, Link } from "react-router-dom";
+import api, { getApiError } from "../api/client.js";
+import { useAuth } from "../context/AuthContext.jsx";
 import Veg from "./Veg.jsx";
 import Scallop from "./Scallop.jsx";
 import { fallbackMenu, vegInfo, money, CATEGORIES } from "../data/menu.js";
@@ -8,15 +10,37 @@ const blank = { customerName: "", mobile: "", quantity: 1, address: "" };
 
 export default function OrderForm() {
   const { state } = useLocation();
+  const { user } = useAuth();
   const [menu, setMenu] = useState(fallbackMenu);
-  const [form, setForm] = useState({ ...blank, foodItem: state?.item?.name || fallbackMenu[0].name });
-  const [message, setMessage] = useState(null); // error text
-  const [placed, setPlaced] = useState(null);   // saved order
+  const [form, setForm] = useState({
+    ...blank,
+    customerName: user?.name || "",
+    mobile: user?.mobile || "",
+    address: user?.address || "",
+    foodItem: state?.item?.name || fallbackMenu[0].name,
+  });
+  const [message, setMessage] = useState(null);
+  const [placed, setPlaced] = useState(null);
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/menu").then((r) => r.json())
-      .then((d) => d.length && setMenu(d)).catch(() => {});
+    if (user) {
+      setForm((prev) => ({
+        ...prev,
+        customerName: prev.customerName || user.name || "",
+        mobile: prev.mobile || user.mobile || "",
+        address: prev.address || user.address || "",
+      }));
+    }
+  }, [user]);
+
+  useEffect(() => {
+    api
+      .get("/menu")
+      .then((res) => {
+        if (Array.isArray(res.data) && res.data.length) setMenu(res.data);
+      })
+      .catch(() => {});
   }, []);
 
   const selected = menu.find((m) => m.name === form.foodItem) || menu[0];
@@ -32,17 +56,11 @@ export default function OrderForm() {
     setSending(true);
     setMessage(null);
     try {
-      const res = await fetch("http://localhost:5000/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, quantity: qty }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      setPlaced(data);
+      const res = await api.post("/orders", { ...form, quantity: qty });
+      setPlaced(res.data);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
-      setMessage(`We couldn't place your order. Check that the backend is running on port 5000. (${err.message})`);
+      setMessage(`We couldn't place your order. ${getApiError(err, "Check that the backend is running.")}`);
     } finally {
       setSending(false);
     }
@@ -50,7 +68,13 @@ export default function OrderForm() {
 
   function again() {
     setPlaced(null);
-    setForm({ ...blank, foodItem: form.foodItem });
+    setForm({
+      ...blank,
+      customerName: user?.name || "",
+      mobile: user?.mobile || "",
+      address: user?.address || "",
+      foodItem: form.foodItem,
+    });
   }
 
   return (
@@ -58,7 +82,7 @@ export default function OrderForm() {
       <header className="page-head">
         <div className="wrap">
           <h1>Place Your Order</h1>
-          <p>Tell us what you'd like and where to bring it.</p>
+          <p>Tell us what you'd like and where to bring it, or build a multi-item order in your <Link to="/cart" className="inline-link">Cart</Link>.</p>
         </div>
         <Scallop />
       </header>
@@ -74,7 +98,7 @@ export default function OrderForm() {
             <p className="done-total">{money(placed.totalAmount)}</p>
             <div className="actions">
               <button className="btn btn-ink" onClick={again}>Order something else</button>
-              <Link className="btn btn-outline" to="/orders">View all orders</Link>
+              <Link className="btn btn-outline" to="/orders">View order history</Link>
             </div>
           </div>
         ) : (

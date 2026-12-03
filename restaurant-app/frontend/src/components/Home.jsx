@@ -1,7 +1,10 @@
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import api from "../api/client.js";
 import Veg from "./Veg.jsx";
 import Scallop from "./Scallop.jsx";
 import DishCard from "./DishCard.jsx";
+import { useCart } from "../context/CartContext.jsx";
 import { fallbackMenu } from "../data/menu.js";
 
 // Reusable feature tile: title, text, optional link button and an illustration.
@@ -25,11 +28,26 @@ const pieces = [
   { kind: "watermelon", w: "36%", x: "32%", y: "62%", r: "3deg", d: "0.9s", z: 4 },
 ];
 
-const popular = ["Paneer Butter Masala", "Margherita Pizza", "Chocolate Brownie"]
-  .map((n) => fallbackMenu.find((m) => m.name === n));
+const popularNames = ["Paneer Butter Masala", "Margherita Pizza", "Chocolate Brownie"];
 
 export default function Home() {
   const navigate = useNavigate();
+  const { addItem } = useCart();
+  const [menu, setMenu] = useState(fallbackMenu);
+
+  useEffect(() => {
+    api
+      .get("/menu")
+      .then((res) => {
+        if (Array.isArray(res.data) && res.data.length) setMenu(res.data);
+      })
+      .catch(() => {});
+  }, []);
+
+  const popular = popularNames
+    .map((n) => menu.find((m) => m.name === n) || fallbackMenu.find((m) => m.name === n))
+    .filter(Boolean);
+
   return (
     <main>
       <header className="hero">
@@ -39,6 +57,7 @@ export default function Home() {
             <p className="lead">A local, community-driven restaurant focused on healthy food.</p>
             <div className="actions">
               <Link className="btn btn-sun" to="/menu">View Menu</Link>
+              <Link className="btn btn-ghost" to="/reservations">Book a Table</Link>
               <Link className="btn btn-ghost" to="/hours">Working Hours</Link>
             </div>
             <ul className="chips">
@@ -63,7 +82,7 @@ export default function Home() {
 
       <div className="wrap features">
         <div className="tiles">
-          <Feature className="tile-about" title="About Us" kind="broccoli"
+          <Feature className="tile-about" title="About Us" kind="broccoli" to="/contact" label="Contact Us"
             text="We are a local, community-driven restaurant focused on healthy food." />
           <Feature className="tile-menu" title="Our Menu" kind="carrot" to="/menu" label="View Menu"
             text="With a delicious listing, you have lots of tasty food to choose from." />
@@ -78,7 +97,12 @@ export default function Home() {
           </div>
           <div className="grid">
             {popular.map((item) => (
-              <DishCard key={item._id} item={item} onOrder={(it) => navigate("/order", { state: { item: it } })} />
+              <DishCard
+                key={item._id || item.name}
+                item={item}
+                onAddToCart={(it) => addItem(it, 1)}
+                onOrder={(it) => navigate("/order", { state: { item: it } })}
+              />
             ))}
           </div>
         </section>
