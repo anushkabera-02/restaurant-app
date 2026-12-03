@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "test": "node --test tests/*.test.js",
     "seed": "node -e \"require('dotenv').config(); const connectDB = require('./config/db'); const { seedDatabase } = require('./seed'); connectDB().then(() => seedDatabase({ forceMenuReset: true })).then(() => process.exit(0));\""
   },
   "dependencies": {

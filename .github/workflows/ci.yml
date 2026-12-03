@@ -1,0 +1,90 @@
+name: Restaurant MERN CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  frontend-ci:
+    name: Frontend Dependencies, Test Check & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: restaurant-app/frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: restaurant-app/frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Check and run frontend tests (if configured)
+        run: |
+          if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts.test ? 0 : 1)"; then
+            npm test -- --watchAll=false
+          else
+            echo "::notice::No 'test' script found in restaurant-app/frontend/package.json (only dev, build, preview). Skipping frontend unit tests."
+            echo "Frontend test script: MISSING (not configured in package.json)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Run frontend production build
+        run: npm run build
+        env:
+          VITE_API_URL: ""
+
+  backend-ci:
+    name: Backend Dependencies, Syntax & Unit Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: restaurant-app/backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: restaurant-app/backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Verify backend module syntax
+        run: |
+          for file in server.js seed.js config/*.js models/*.js middleware/*.js controllers/*.js routes/*.js; do
+            node --check "$file"
+          done
+
+      - name: Run backend tests (no database/secrets required)
+        run: |
+          if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts.test ? 0 : 1)"; then
+            npm test
+          else
+            echo "::notice::No 'test' script found in restaurant-app/backend/package.json."
+            echo "Backend test script: MISSING (not configured in package.json)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  docker-config-check:
+    name: Validate Docker Compose Configuration
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml syntax
+        run: docker compose -f restaurant-app/docker-compose.yml config -q
