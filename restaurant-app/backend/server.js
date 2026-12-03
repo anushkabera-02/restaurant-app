@@ -32,6 +32,15 @@ app.use(
 );
 app.use(express.json());
 
+app.get("/", (_req, res) => {
+  res.json({
+    ok: true,
+    service: "What's Fare Fair Backend API",
+    health: "/api/health",
+    menu: "/api/menu",
+  });
+});
+
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true, service: "What's Fare Fair API", timestamp: new Date().toISOString() });
 });
