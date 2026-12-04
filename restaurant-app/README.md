@@ -46,6 +46,15 @@ restaurant-app/
 
 ---
 
+## Live Cloud Deployment (Render + MongoDB Atlas)
+
+- **Live Frontend App:** https://whats-fare-fair-web.onrender.com
+- **Live Backend API:** https://restaurant-app-wrr2.onrender.com
+- **Backend Health Check:** https://restaurant-app-wrr2.onrender.com/api/health
+- **Database:** MongoDB Atlas (`restaurant` database)
+
+---
+
 ## Quick Start (Docker Desktop)
 
 Make sure **Docker Desktop** is running, then run from `restaurant-app/`:
